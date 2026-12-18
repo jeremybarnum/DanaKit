@@ -33,7 +33,7 @@ class DanaKitScanViewModel: ObservableObject {
         self.pumpManager.addScanDeviceObserver(self, queue: .main)
         self.pumpManager.addStateObserver(self, queue: .main)
 
-        #if targetEnvironment(simulator)
+        #if DANAKIT_SIMULATED_PUMP
         // The simulator has no CoreBluetooth and `CBPeripheral` can't be constructed, so a real
         // scan can never surface a device. Present a fake Dana pump instead so the setup flow can
         // proceed to the settings screens (see `connect(_:)` and `DanaKitPumpManager.connectSimulated`).
@@ -55,7 +55,7 @@ class DanaKitScanViewModel: ObservableObject {
     func connect(_ item: ScanResultItem) {
         let pumpManager = self.pumpManager
 
-        #if targetEnvironment(simulator)
+        #if DANAKIT_SIMULATED_PUMP
         stopScan()
 
         isConnecting = true

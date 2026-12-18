@@ -99,6 +99,12 @@ class ContinousBluetoothManager: NSObject, BluetoothManager {
             return
         }
 
+        // Control let go to another controller: no reconnect until taken back
+        guard pumpManager?.state.controlReleased != true else {
+            callback(false)
+            return
+        }
+
         pumpManager?.setAlert(notification: .disconnectWarning)
         if autoConnectUUID == nil {
             autoConnectUUID = pumpManager?.state.bleIdentifier

@@ -109,6 +109,10 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         } else {
             bolusDose = nil
         }
+
+        controlReleased = rawValue["controlReleased"] as? Bool ?? false
+        controlTakenAt = rawValue["controlTakenAt"] as? Date
+        odometer = (rawValue["odometer"] as? DanaDeliveryOdometer.RawValue).flatMap(DanaDeliveryOdometer.init(rawValue:))
     }
 
     public init(basalSchedule: [Double]? = nil) {
@@ -182,6 +186,9 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         value["pumpTimeSyncedAt"] = pumpTimeSyncedAt
         value["basalSchedule"] = basalSchedule
         value["basalDose"] = basalDose.rawValue
+        value["controlReleased"] = controlReleased
+        value["controlTakenAt"] = controlTakenAt
+        value["odometer"] = odometer?.rawValue
         value["ble5Keys"] = ble5Keys
         value["pairingKey"] = pairingKey
         value["randomPairingKey"] = randomPairingKey
@@ -303,6 +310,13 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
 
     public var basalDeliveryOrdinal: DanaKitBasal = .active
     public var basalDose: UnfinalizedDose
+
+    /// Sharing the pump with another controller (DanaKitPumpManager+DeviceHandoff.swift): control was let go here, and
+    /// when it was last taken
+    public var controlReleased = false
+    public var controlTakenAt: Date?
+    /// The delivered total, built from the pump's daily totals
+    public var odometer: DanaDeliveryOdometer?
 
     public var basalDeliveryState: PumpManagerStatus.BasalDeliveryState {
         switch basalDeliveryOrdinal {

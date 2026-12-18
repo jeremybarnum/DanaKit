@@ -126,6 +126,12 @@ extension BluetoothManager {
     }
 
     func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _ identifier: String = #function) {
+        // Control let go to another controller (DanaKitPumpManager+DeviceHandoff.swift): no connection until taken back
+        if pumpManager?.state.controlReleased == true {
+            log.info("Not connecting: control is released (\(identifier))")
+            completion(.failure(NSError(domain: "Control of the pump is with another controller", code: -1)))
+            return
+        }
         ensureConnected(completion, identifier)
     }
 
@@ -173,6 +179,7 @@ extension BluetoothManager {
             }
 
             pumpManagerDelegate.state.reservoirLevel = data.reservoirRemainingUnits
+            pumpManagerDelegate.readDeliveredTotal(dailyTotal: data.dailyTotalUnits)
             pumpManagerDelegate.state.batteryRemaining = data.batteryRemaining
             pumpManagerDelegate.state.basalDeliveryOrdinal = data.basalDeliveryOrdinal
             pumpManagerDelegate.state.bolusState = .noBolus
@@ -207,8 +214,17 @@ extension BluetoothManager {
         scanTimeout?.cancel()
         scanTimeout = nil
 
-        if let autoConnectUUID = autoConnectUUID, peripheral.identifier.uuidString == autoConnectUUID {
+        // The pump this controller is connecting to: by its handle, or by its name when the handle is another
+        // controller's (a pump adopted from another controller). The handle found here is kept.
+        if let autoConnectUUID = autoConnectUUID,
+           peripheral.identifier.uuidString == autoConnectUUID || name == pumpManager?.state.deviceName
+        {
             stopScan()
+            if peripheral.identifier.uuidString != autoConnectUUID {
+                log.info("Found the pump by its name; its handle here is \(peripheral.identifier.uuidString)")
+                self.autoConnectUUID = peripheral.identifier.uuidString
+                pumpManager?.state.bleIdentifier = peripheral.identifier.uuidString
+            }
 
             guard let connectionCompletion = connectionCompletion else {
                 log.error("No connection callback found... Timeout hit probably")

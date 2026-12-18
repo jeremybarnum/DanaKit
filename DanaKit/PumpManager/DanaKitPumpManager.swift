@@ -1,7 +1,9 @@
 import CoreBluetooth
 import HealthKit
 import LoopKit
+#if os(iOS)
 import UIKit
+#endif
 import UserNotifications
 
 public protocol StateObserver: AnyObject {
@@ -45,6 +47,8 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
             DanaLogger.pumpManager = self
         }
 
+        #if os(iOS)
+        // The silent-tone keep-alive: the phone only. The watch keeps run time through the loop's own session.
         let nc = NotificationCenter.default
         nc.addObserver(
             self,
@@ -58,6 +62,7 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
             name: UIApplication.willEnterForegroundNotification,
             object: nil
         )
+        #endif
 
         // Rehydrate an in-progress bolus that survived an app restart so its IOB is not lost and it
         // can be reconciled against pump history on the next sync
@@ -73,6 +78,12 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
 
     public required convenience init?(rawState: PumpManager.RawStateValue) {
         self.init(state: DanaKitPumpManagerState(rawValue: rawState))
+    }
+
+    /// Built from another controller's export (PluginConfigurationSharing; DanaKitPumpManager+DeviceHandoff.swift)
+    public required convenience init?(adopting configuration: SharedPluginConfiguration, localState: [String: Any]?) {
+        guard let state = DanaKitPumpManagerState.adopted(configuration, localState: localState) else { return nil }
+        self.init(state: state)
     }
 
     let log = DanaLogger(category: "DanaKitPumpManager")
@@ -137,8 +148,10 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
         bluetooth.connect(peripheral, completion)
     }
 
-    #if targetEnvironment(simulator)
-    /// Simulator only: there is no CoreBluetooth here, so fabricate a connected, primed Dana-i and
+    #if DANAKIT_SIMULATED_PUMP
+    /// Built with DANAKIT_SIMULATED_PUMP only: a pump without Bluetooth, for screen work in the Simulator. Without the
+    /// flag, a Simulator build talks Bluetooth like a device build (the Sport Mode rig serves an emulated Dana-i). Was:
+    /// there is no CoreBluetooth here, so fabricate a connected, primed Dana-i and
     /// report success after a short delay. This lets the setup flow finish and makes the pump
     /// settings screens reachable without real hardware. Compiled out of device builds entirely.
     public func connectSimulated(_ completion: @escaping () -> Void) {
@@ -211,6 +224,7 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
         }
     }
 
+    #if os(iOS)
     private let backgroundTask = BackgroundTask()
     @objc func appMovedToBackground() {
         if state.useSilentTones {
@@ -222,6 +236,7 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     @objc func appMovedToForeground() {
         backgroundTask.stopBackgroundTask()
     }
+    #endif
 
     // Alerts go through notify so they reach the delegate in order with the pump events.
     func setAlert(notification: DanaKitNotification) {
@@ -343,8 +358,8 @@ extension DanaKitPumpManager: PumpManager {
     }
 
     public func ensureCurrentPumpData(completion: ((Date?) -> Void)?) {
-        #if targetEnvironment(simulator)
-        // No pump to poll in the simulator; report fresh data so Trio's periodic status polls and
+        #if DANAKIT_SIMULATED_PUMP
+        // No pump to poll with the simulated pump; report fresh data so Trio's periodic status polls and
         // the settings screen don't hang or error against the absent device.
         state.lastStatusDate = Date.now
         completion?(state.lastStatusDate)
@@ -1645,6 +1660,7 @@ public extension DanaKitPumpManager {
                    let data = resultInitialScreenInformation.data as? PacketGeneralGetInitialScreenInformation
                 {
                     state.reservoirLevel = data.reservoirRemainingUnits
+                    readDeliveredTotal(dailyTotal: data.dailyTotalUnits)
                 }
             } catch {}
 
