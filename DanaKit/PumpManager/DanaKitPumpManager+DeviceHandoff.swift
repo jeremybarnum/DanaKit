@@ -20,9 +20,10 @@ import Foundation
 import LoopKit
 
 extension DanaKitPumpManagerState {
-    /// What this controller keeps for itself: its Bluetooth handle for the pump, whether it has let the pump go, its
-    /// link, and how it connects.
-    static let localKeys = ["bleIdentifier", "controlReleased", "controlTakenAt", "isConnected", "isUsingContinuousMode"]
+    /// What this controller keeps for itself: whether it has let the pump go, its link, and how it connects. Its
+    /// Bluetooth handle travels, as a stand-in: an adopter without a handle of its own tries it, finds nothing under
+    /// it, and scans for the pump by name (with no handle at all the driver takes the pump for one never set up).
+    static let localKeys = ["controlReleased", "controlTakenAt", "isConnected", "isUsingContinuousMode"]
     /// The means to connect: never in a report
     static let keyKeys = ["ble5Keys", "pairingKey", "randomPairingKey", "randomSyncKey", "devicePassword"]
 

@@ -65,6 +65,13 @@ final class DeviceHandoffTests: XCTestCase {
         XCTAssertFalse(DanaKitPumpManager.takeControlNeedsSearch(adopting: export(onboardedState()), localState: same))
     }
 
+    func testAdopterWithoutAHandleGetsTheExportersToStartAScan() {
+        // With no handle the driver takes the pump for one never set up and does not connect at all; with a handle it
+        // does not know, it scans, and the scan finds the pump by its name (BluetoothManager).
+        let adopted = DanaKitPumpManagerState.adopted(export(onboardedState()), localState: nil)
+        XCTAssertEqual(adopted?.bleIdentifier, "11111111-1111-1111-1111-111111111111")
+    }
+
     func testNoAdoptionOfAPumpNotSetUp() {
         var state = onboardedState()
         state.isOnBoarded = false
